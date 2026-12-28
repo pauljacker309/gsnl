@@ -1,7 +1,6 @@
 """One RS485 line, read only. Writing to a meter is not possible through this class."""
 
 import minimalmodbus
-import serial
 
 READ_FUNCTIONS = (3, 4)
 
@@ -10,8 +9,12 @@ class BusError(Exception):
     """A meter did not give a valid answer."""
 
 
-class PortError(BusError):
-    """The serial port itself could not be opened."""
+class NoAnswerError(BusError):
+    """Nothing came back at all: wrong address, no power, or a broken wire."""
+
+
+class PortError(Exception):
+    """The serial port itself is missing, in use, or was unplugged."""
 
 
 class SerialBus:
@@ -30,7 +33,7 @@ class SerialBus:
             self._line.serial.parity = parity
             self._line.serial.stopbits = stopbits
             self._line.serial.timeout = timeout
-        except (serial.SerialException, OSError) as error:
+        except OSError as error:
             raise PortError(str(error)) from error
         self._attempts = retries + 1
 
@@ -41,9 +44,12 @@ class SerialBus:
         for attempt in range(1, self._attempts + 1):
             try:
                 return self._line.read_registers(addr, count, fc)
-            except (OSError, ValueError) as error:
+            except (minimalmodbus.ModbusException, ValueError) as error:
                 if attempt == self._attempts:
-                    raise BusError(str(error)) from error
+                    silent = isinstance(error, minimalmodbus.NoResponseError)
+                    raise (NoAnswerError if silent else BusError)(str(error)) from error
+            except OSError as error:
+                raise PortError(str(error)) from error
         raise AssertionError("unreachable")
 
     def close(self) -> None:

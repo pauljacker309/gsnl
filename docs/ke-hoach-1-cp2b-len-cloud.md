@@ -156,7 +156,7 @@ def test_bad_profile_is_rejected(change):
 **Interfaces:**
 - Consumes: `Profile`, `load_profile`, `decode_words`, `decode_block`
 - Produces:
-  - `BusError(Exception)`; `SerialBus(path, baudrate=9600, parity="N", stopbits=1, timeout=0.3, retries=1)` có `.read(unit_id, fc, addr, count) -> list[int]` và `.close()`
+  - `BusError(Exception)` (đồng hồ trả lời sai), `NoAnswerError(BusError)` (im lặng), `PortError(Exception)` (mất cổng, collector phải mở lại cổng); `SerialBus(path, baudrate=9600, parity="N", stopbits=1, timeout=0.3, retries=1)` có `.read(unit_id, fc, addr, count) -> list[int]` và `.close()`
   - `PrecheckError(Exception)`, thông báo lấy từ `precheck[].message`
   - `read_device(bus, unit_id: int, profile: Profile, include_slow: bool = True) -> dict[str, float]`. `include_slow=False` bỏ các cụm có `every_seconds > 0`
   - `identify(bus, unit_id, profile) -> str`, `run_precheck(bus, unit_id, profile) -> None`
