@@ -1,0 +1,93 @@
+{
+  "code": "elite-modbus",
+  "version": 1,
+  "name": "Secure Elite 103/303/307",
+  "word_order": "little",
+  "channels": [
+    "total"
+  ],
+  "energy_metric": {
+    "total": "ea_import"
+  },
+  "keep_max": [
+    "p_total",
+    "i_l1",
+    "i_l2",
+    "i_l3"
+  ],
+  "identity": {
+    "fc": 3,
+    "addr": "0x0001",
+    "count": 4,
+    "type": "hex",
+    "field": "serial_no"
+  },
+  "precheck": [
+    {
+      "fc": 3,
+      "addr": "0x0052",
+      "count": 2,
+      "type": "f32",
+      "equals": 0,
+      "message": "Đặt Unit trong menu MODBUS của đồng hồ về None"
+    }
+  ],
+  "read": [
+    {
+      "fc": 3,
+      "addr": "0x0064",
+      "count": 90,
+      "every_seconds": 0
+    },
+    {
+      "fc": 3,
+      "addr": "0x0258",
+      "count": 28,
+      "every_seconds": 0
+    }
+  ],
+  "metrics": [
+    {"key": "u_l1", "addr": "0x0064", "type": "f32", "scale": 1, "unit": "V", "kind": "gauge"},
+    {"key": "u_l2", "addr": "0x0066", "type": "f32", "scale": 1, "unit": "V", "kind": "gauge"},
+    {"key": "u_l3", "addr": "0x0068", "type": "f32", "scale": 1, "unit": "V", "kind": "gauge"},
+    {"key": "u_avg", "addr": "0x006A", "type": "f32", "scale": 1, "unit": "V", "kind": "gauge"},
+    {"key": "u_l12", "addr": "0x006C", "type": "f32", "scale": 1, "unit": "V", "kind": "gauge"},
+    {"key": "u_l23", "addr": "0x006E", "type": "f32", "scale": 1, "unit": "V", "kind": "gauge"},
+    {"key": "u_l31", "addr": "0x0070", "type": "f32", "scale": 1, "unit": "V", "kind": "gauge"},
+    {"key": "i_l1", "addr": "0x0072", "type": "f32", "scale": 1, "unit": "A", "kind": "gauge"},
+    {"key": "i_l2", "addr": "0x0074", "type": "f32", "scale": 1, "unit": "A", "kind": "gauge"},
+    {"key": "i_l3", "addr": "0x0076", "type": "f32", "scale": 1, "unit": "A", "kind": "gauge"},
+    {"key": "i_n", "addr": "0x0078", "type": "f32", "scale": 1, "unit": "A", "kind": "gauge"},
+    {"key": "pf_l1", "addr": "0x0086", "type": "f32", "scale": 1, "unit": "", "kind": "gauge"},
+    {"key": "pf_l2", "addr": "0x0088", "type": "f32", "scale": 1, "unit": "", "kind": "gauge"},
+    {"key": "pf_l3", "addr": "0x008A", "type": "f32", "scale": 1, "unit": "", "kind": "gauge"},
+    {"key": "pf_total", "addr": "0x008C", "type": "f32", "scale": 1, "unit": "", "kind": "gauge"},
+    {"key": "p_l1", "addr": "0x008E", "type": "f32", "scale": 1, "unit": "W", "kind": "gauge"},
+    {"key": "p_l2", "addr": "0x0090", "type": "f32", "scale": 1, "unit": "W", "kind": "gauge"},
+    {"key": "p_l3", "addr": "0x0092", "type": "f32", "scale": 1, "unit": "W", "kind": "gauge"},
+    {"key": "p_total", "addr": "0x0094", "type": "f32", "scale": 1, "unit": "W", "kind": "gauge"},
+    {"key": "q_l1", "addr": "0x0096", "type": "f32", "scale": 1, "unit": "var", "kind": "gauge"},
+    {"key": "q_l2", "addr": "0x0098", "type": "f32", "scale": 1, "unit": "var", "kind": "gauge"},
+    {"key": "q_l3", "addr": "0x009A", "type": "f32", "scale": 1, "unit": "var", "kind": "gauge"},
+    {"key": "q_total", "addr": "0x009C", "type": "f32", "scale": 1, "unit": "var", "kind": "gauge"},
+    {"key": "s_l1", "addr": "0x009E", "type": "f32", "scale": 1, "unit": "VA", "kind": "gauge"},
+    {"key": "s_l2", "addr": "0x00A0", "type": "f32", "scale": 1, "unit": "VA", "kind": "gauge"},
+    {"key": "s_l3", "addr": "0x00A2", "type": "f32", "scale": 1, "unit": "VA", "kind": "gauge"},
+    {"key": "s_total", "addr": "0x00A4", "type": "f32", "scale": 1, "unit": "VA", "kind": "gauge"},
+    {"key": "ang_l1", "addr": "0x00A6", "type": "f32", "scale": 1, "unit": "deg", "kind": "gauge"},
+    {"key": "ang_l2", "addr": "0x00A8", "type": "f32", "scale": 1, "unit": "deg", "kind": "gauge"},
+    {"key": "ang_l3", "addr": "0x00AA", "type": "f32", "scale": 1, "unit": "deg", "kind": "gauge"},
+    {"key": "freq", "addr": "0x00AC", "type": "f32", "scale": 1, "unit": "Hz", "kind": "gauge"},
+    {"key": "thdu_l1", "addr": "0x00B2", "type": "f32", "scale": 1, "unit": "%", "kind": "gauge"},
+    {"key": "thdu_l2", "addr": "0x00B4", "type": "f32", "scale": 1, "unit": "%", "kind": "gauge"},
+    {"key": "thdu_l3", "addr": "0x00B6", "type": "f32", "scale": 1, "unit": "%", "kind": "gauge"},
+    {"key": "thdi_l1", "addr": "0x00B8", "type": "f32", "scale": 1, "unit": "%", "kind": "gauge"},
+    {"key": "thdi_l2", "addr": "0x00BA", "type": "f32", "scale": 1, "unit": "%", "kind": "gauge"},
+    {"key": "thdi_l3", "addr": "0x00BC", "type": "f32", "scale": 1, "unit": "%", "kind": "gauge"},
+    {"key": "ea_import", "addr": "0x0258", "type": "f64", "scale": 0.001, "unit": "kWh", "kind": "counter"},
+    {"key": "ea_export", "addr": "0x025C", "type": "f64", "scale": 0.001, "unit": "kWh", "kind": "counter"},
+    {"key": "ea_net", "addr": "0x0260", "type": "f64", "scale": 0.001, "unit": "kWh", "kind": "counter"},
+    {"key": "er_import", "addr": "0x026C", "type": "f64", "scale": 0.001, "unit": "kvarh", "kind": "counter"},
+    {"key": "er_export", "addr": "0x0270", "type": "f64", "scale": 0.001, "unit": "kvarh", "kind": "counter"}
+  ]
+}
