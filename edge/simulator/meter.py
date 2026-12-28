@@ -4,7 +4,9 @@ import os
 import pty
 import select
 import struct
+import termios
 import threading
+import time
 import tty
 
 from gsnl.profile import Metric, Profile
@@ -31,6 +33,9 @@ class Meter:
         self.unit_id = unit_id
         self.mute = False
         self.drop_next = 0
+        self.garble = False
+        self.latency = 0.0
+        self.extra_delays: list[float] = []  # one per request, in order
         self.broken_addrs: set[int] = set()
         self.requests: list[tuple[int, int, int]] = []
         self._memory: dict[tuple[int, int], int] = {}
@@ -75,15 +80,35 @@ class Meter:
             body = bytes([self.unit_id, fc | 0x80, ILLEGAL_DATA_ADDRESS])
         else:
             body = struct.pack(f">BBB{count}H", self.unit_id, fc, count * 2, *words)
-        return body + crc16(body)
+        checksum = crc16(body)
+        return body + (checksum[::-1] if self.garble else checksum)
+
+    def next_delay(self) -> float:
+        return self.latency + (self.extra_delays.pop(0) if self.extra_delays else 0.0)
 
 
 class SerialLine:
-    """A virtual RS485 line. Open `path` like a real serial port."""
+    """A virtual RS485 line. Open `path` like a real serial port.
+
+    Meters stay silent unless the port is opened with the same baud rate, parity and stop bits.
+    With `paced`, bytes take as long as they would on a real wire.
+    Linux ptys do not keep parity, so test parity on macOS.
+    """
 
     REQUEST_LENGTH = 8
 
-    def __init__(self, meters: list[Meter]):
+    def __init__(
+        self,
+        meters: list[Meter],
+        baudrate: int = 9600,
+        parity: str = "N",
+        stopbits: int = 1,
+        paced: bool = False,
+        noise: bool = False,
+    ):
+        self._settings = (getattr(termios, f"B{baudrate}"), parity, stopbits)
+        self._seconds_per_byte = (9 + (parity != "N") + stopbits) / baudrate if paced else 0.0
+        self._noise = noise
         self._meters = {meter.unit_id: meter for meter in meters}
         self._stopping = threading.Event()
 
@@ -117,7 +142,20 @@ class SerialLine:
         if crc16(frame[:-2]) != frame[-2:]:
             return
         unit_id, fc, addr, count = struct.unpack(">BBHH", frame[:-2])
+        if self._noise:
+            os.write(self._ours, b"\x00")
         meter = self._meters.get(unit_id)
-        reply = meter.reply(fc, addr, count) if meter else None
+        if not meter or self._client_settings() != self._settings:
+            return
+        reply = meter.reply(fc, addr, count)
         if reply:
+            wire_time = (len(frame) + len(reply)) * self._seconds_per_byte
+            time.sleep(wire_time + meter.next_delay())
             os.write(self._ours, reply)
+
+    def _client_settings(self) -> tuple[int, str, int]:
+        _, _, flags, _, speed, _, _ = termios.tcgetattr(self._theirs)
+        parity = "N"
+        if flags & termios.PARENB:
+            parity = "O" if flags & termios.PARODD else "E"
+        return speed, parity, 2 if flags & termios.CSTOPB else 1

@@ -30,7 +30,7 @@
 - Không bao giờ ghi số giả, số lặp lại, NaN hoặc vô cực.
 - Số liệu lưu theo giây UTC. Chia ngày, tháng theo `site.timezone`, mặc định `Asia/Ho_Chi_Minh`.
 - Mỗi kết nối SQLite: `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
-- Chờ trả lời Modbus 300 ms, thử lại 1 lần. 3 vòng hỏng liên tiếp là mất kết nối, sau đó thử lại mỗi 60 giây.
+- Chờ đồng hồ tối đa 300 ms **cộng thời gian truyền** (câu trả lời dài ở 4800 baud đã mất hơn 300 ms), thử lại 1 lần. Sau khi im lặng, nghe thêm 200 ms để bỏ câu trả lời trễ. 3 vòng hỏng liên tiếp là mất kết nối, sau đó thử lại mỗi 60 giây.
 - Dòng `sample_1m`, `sample_1h`, `energy_hourly` đã ghi thì không sửa. Con trỏ chỉ dời sau khi server trả `ack`.
 - CP2B luôn kiểm chứng chỉ HTTPS. Không có tùy chọn tắt.
 - Mã kết nối và mật khẩu không nằm trong git, log hoặc database dạng gốc.
@@ -156,7 +156,7 @@ def test_bad_profile_is_rejected(change):
 **Interfaces:**
 - Consumes: `Profile`, `load_profile`, `decode_words`, `decode_block`
 - Produces:
-  - `BusError(Exception)` (đồng hồ trả lời sai), `NoAnswerError(BusError)` (im lặng), `PortError(Exception)` (mất cổng, collector phải mở lại cổng); `SerialBus(path, baudrate=9600, parity="N", stopbits=1, timeout=0.3, retries=1)` có `.read(unit_id, fc, addr, count) -> list[int]` và `.close()`
+  - `BusError(Exception)` (đồng hồ trả lời sai), `NoAnswerError`, `RefusedError`, `GarbledError` (im lặng, từ chối, nhiễu), `PortError(Exception)` (mất cổng, collector phải mở lại cổng); `SerialBus(path, baudrate=9600, parity="N", stopbits=1, timeout=0.3, retries=1, settle=0.2)`, giữ cổng độc quyền, có `.read(unit_id, fc, addr, count) -> list[int]` và `.close()`
   - `PrecheckError(Exception)`, thông báo lấy từ `precheck[].message`
   - `read_device(bus, unit_id: int, profile: Profile, include_slow: bool = True) -> dict[str, float]`. `include_slow=False` bỏ các cụm có `every_seconds > 0`
   - `identify(bus, unit_id, profile) -> str`, `run_precheck(bus, unit_id, profile) -> None`
@@ -231,7 +231,7 @@ def test_elite_with_wrong_energy_unit_is_refused(line):
 
 - [ ] **Step 1: Viết test** dùng `SerialLine`: đọc AT-MPM in ra `u_l1`, `230.20` và `V`, thoát 0; đồng hồ `mute` thì thoát 2 và in "Không trả lời"; Elite sai đơn vị thì thoát 3; `--raw 4 0 2` in `4366 3333`.
 - [ ] **Step 2: Chạy, phải hỏng.** `pytest tests/test_cli.py -v`
-- [ ] **Step 3: Viết `cli.py`.** `--scan` thử thanh ghi `identity` của profile, chờ 100 ms mỗi địa chỉ, không thử lại.
+- [ ] **Step 3: Viết `cli.py`.** `--scan` thử thanh ghi `identity` của profile, chờ 300 ms mỗi địa chỉ, chỉ hỏi lại khi tín hiệu lỗi.
 - [ ] **Step 4: Chạy lại, phải đạt. Commit** `feat: add gsnl-read command`
 - [ ] **Step 5: Kiểm tra trên CP2B thật, cần người có mặt tại thiết bị.** Ghi kết quả vào `docs/kiem-tra-thiet-bi.md`:
 

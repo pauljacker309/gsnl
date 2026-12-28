@@ -56,7 +56,7 @@ def test_refused_register_is_not_called_silence(line, capsys):
     line.at.broken_addrs.add(0x0600)
     assert line.run("--unit", "1", "--profile", "at-mpm-i10") == 2
     error = capsys.readouterr().err
-    assert "Có trả lời nhưng không đọc được" in error
+    assert "từ chối đọc 56 thanh ghi từ 0x0600" in error
     assert "Không trả lời" not in error
 
 
@@ -102,7 +102,7 @@ def test_scan_finds_meters_even_of_another_type(line, capsys, monkeypatch):
     assert line.run("--scan", "--profile", "at-mpm-i10") == 0
     output = capsys.readouterr().out
     assert f"Địa chỉ 1: serial {0x20260512}" in output
-    assert "Địa chỉ 2: có trả lời, nhưng không khớp loại này" in output
+    assert "Địa chỉ 2: có đồng hồ, nhưng không khớp loại này" in output
     assert "Địa chỉ 3" not in output
 
 
@@ -123,6 +123,7 @@ def test_watch_counts_errors_until_stopped(line, capsys, monkeypatch):
     monkeypatch.setattr(cli, "sleep", fake_sleep)
     assert line.run("--unit", "1", "--profile", "at-mpm-i10", "--watch", "5") == 0
     assert "3 lần đọc, 1 lỗi" in capsys.readouterr().out
+    assert waits == [5, 5, 5]
 
 
 def test_watch_stops_when_the_port_disappears(capsys, monkeypatch):
@@ -131,7 +132,9 @@ def test_watch_stops_when_the_port_disappears(capsys, monkeypatch):
     monkeypatch.setattr(cli, "sleep", lambda _: serial_line.__exit__())
     arguments = ["--port", serial_line.path, "--unit", "1", "--profile", "at-mpm-i10", "--watch", "5"]
     assert cli.main(arguments) == 1
-    assert "Mất cổng" in capsys.readouterr().err
+    captured = capsys.readouterr()
+    assert "Mất cổng" in captured.err
+    assert "1 lần đọc, 0 lỗi" in captured.out
 
 
 @pytest.mark.parametrize(
@@ -144,6 +147,10 @@ def test_watch_stops_when_the_port_disappears(capsys, monkeypatch):
         ["--unit", "1", "--raw", "6", "0", "1"],
         ["--unit", "1", "--raw", "4", "0", "126"],
         ["--unit", "1", "--profile", "at-mpm-i10", "--watch", "0"],
+        ["--unit", "1", "--profile", "at-mpm-i10", "--watch", "nan"],
+        ["--unit", "1", "--profile", "at-mpm-i10", "--watch", "inf"],
+        ["--unit", "1", "--profile", "at-mpm-i10", "--baud", "0"],
+        ["--unit", "1", "--profile", "at-mpm-i10", "--baud", "-5"],
     ],
 )
 def test_bad_arguments_exit_1_without_touching_the_line(line, args):
@@ -156,3 +163,107 @@ def test_bad_arguments_exit_1_without_touching_the_line(line, args):
 def test_missing_port_exits_1(capsys):
     assert cli.main(["--port", "/dev/khong-co", "--unit", "1", "--profile", "at-mpm-i10"]) == 1
     assert "Không mở được cổng" in capsys.readouterr().err
+
+
+def test_line_options_reach_the_port(capsys):
+    options = {"baudrate": 19200, "parity": "E", "stopbits": 2}
+    with SerialLine([Meter(AT, 1, VALUES, serial=1)], **options) as serial_line:
+        arguments = ["--port", serial_line.path, "--unit", "1", "--profile", "at-mpm-i10"]
+        settings = ["--baud", "19200", "--parity", "E", "--stopbits", "2"]
+        assert cli.main([*arguments, *settings]) == 0
+        assert cli.main(arguments) == 2
+
+
+def test_broken_profile_file_exits_1(line, tmp_path, capsys):
+    path = tmp_path / "hong.json"
+    path.write_text("{")
+    with pytest.raises(SystemExit) as stop:
+        line.run("--unit", "1", "--profile", str(path))
+    assert stop.value.code == 1
+
+
+def test_garbage_points_to_speed_and_duplicate_addresses(line, capsys):
+    line.at.garble = True
+    assert line.run("--unit", "1", "--profile", "at-mpm-i10") == 2
+    error = capsys.readouterr().err
+    assert "baud" in error and "trùng địa chỉ" in error
+    assert len(error) < 300
+
+
+def test_invalid_numbers_are_named(line, capsys):
+    line.at.set_word(4, 0x0600, 0x7FC0)
+    assert line.run("--unit", "1", "--profile", "at-mpm-i10") == 0
+    captured = capsys.readouterr()
+    assert "ea_import " not in captured.out
+    assert "không hợp lệ: ea_import" in captured.err
+
+
+def test_reading_without_any_valid_number_is_a_failure(line, capsys, monkeypatch):
+    monkeypatch.setattr(cli, "read_device", lambda *_: {})
+    assert line.run("--unit", "1", "--profile", "at-mpm-i10") == 2
+
+
+def test_watch_with_only_errors_exits_2(line, monkeypatch):
+    line.at.mute = True
+
+    def stop(_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "sleep", stop)
+    assert line.run("--unit", "1", "--profile", "at-mpm-i10", "--watch", "5") == 2
+
+
+def test_interrupted_read_is_not_counted(line, capsys, monkeypatch):
+    def interrupt(*_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "read_device", interrupt)
+    line.run("--unit", "1", "--profile", "at-mpm-i10", "--watch", "5")
+    assert "0 lần đọc" in capsys.readouterr().out
+
+
+def test_ctrl_c_during_a_scan_is_quiet(line, monkeypatch):
+    def interrupt(*_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "identify", interrupt)
+    assert line.run("--scan", "--profile", "at-mpm-i10") == 130
+
+
+def scan(capsys, monkeypatch, meters, **line_options):
+    monkeypatch.setattr(cli, "SCAN_UNITS", range(4, 8))
+    with SerialLine(meters, paced=True, **line_options) as serial_line:
+        code = cli.main(["--port", serial_line.path, "--scan", "--profile", "at-mpm-i10"])
+    return code, capsys.readouterr()
+
+
+@pytest.mark.parametrize("latency", [0.09, 0.25])
+def test_scan_reports_a_slow_meter_at_its_own_address(capsys, monkeypatch, latency):
+    meter = Meter(AT, 5, VALUES, serial=77)
+    meter.latency = latency
+    code, captured = scan(capsys, monkeypatch, [meter])
+    assert code == 0
+    assert [text for text in captured.out.splitlines() if text] == ["Địa chỉ 5: serial 77"]
+
+
+def test_scan_does_not_mistake_noise_for_meters(capsys, monkeypatch):
+    code, captured = scan(capsys, monkeypatch, [], noise=True)
+    assert code == 2
+    assert "tín hiệu lạ ở 4 địa chỉ" in captured.err
+    assert "có đồng hồ" not in captured.out
+
+
+def test_scan_reports_garbage_without_naming_a_wrong_type(capsys, monkeypatch):
+    meter = Meter(AT, 5, VALUES, serial=77)
+    meter.garble = True
+    code, captured = scan(capsys, monkeypatch, [meter])
+    assert code == 2
+    assert "trùng địa chỉ" in captured.err
+
+
+def test_scan_finds_a_meter_even_when_the_previous_one_answers_late(capsys, monkeypatch):
+    late, prompt = Meter(AT, 5, VALUES, serial=55), Meter(AT, 6, VALUES, serial=66)
+    late.extra_delays = [0.33]
+    code, captured = scan(capsys, monkeypatch, [late, prompt])
+    assert code == 0
+    assert "Địa chỉ 6: serial 66" in captured.out

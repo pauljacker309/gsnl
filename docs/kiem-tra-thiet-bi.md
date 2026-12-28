@@ -44,54 +44,99 @@ cd ~/gsnl/edge && python3 -m venv .venv && .venv/bin/pip install -e . httpx
 
 Đăng xuất rồi vào lại để quyền `dialout` có hiệu lực. Nếu Node-RED đang dùng cổng thì tắt trước bằng `sudo systemctl stop nodered`.
 
-## 3. Thử AT-MPM
+## 3. Tìm đúng tốc độ của AT-MPM
+
+Vào thư mục chương trình và đặt sẵn tốc độ. Biến `S` được dùng trong **mọi lệnh** bên dưới, nên phải làm trong cùng một cửa sổ SSH:
 
 ```bash
-cd ~/gsnl/edge && .venv/bin/gsnl-read --port /dev/ttyS2 --unit 1 --profile at-mpm-i10
+cd ~/gsnl/edge && S="--port /dev/ttyS2 --baud 9600 --parity N"
 ```
-
-Không trả lời thì thử lần lượt các tốc độ, vì tài liệu hãng không ghi:
 
 ```bash
-for b in 9600 19200 4800 38400 2400 57600 115200; do echo "== $b"; .venv/bin/gsnl-read --port /dev/ttyS2 --baud $b --unit 1 --profile at-mpm-i10 && break; done
+.venv/bin/gsnl-read $S --unit 1 --profile at-mpm-i10
 ```
 
-Vẫn không được thì đổi hai dây A và B, rồi dò mọi địa chỉ (khoảng 30 giây):
+**Có bảng số** thì chuyển sang mục 4. Nếu không, thử mọi tốc độ. Tài liệu hãng không ghi tốc độ, nên lệnh này tự tìm (tối đa khoảng 1 phút) và tự đặt lại `S`:
 
 ```bash
-.venv/bin/gsnl-read --port /dev/ttyS2 --scan --profile at-mpm-i10
+for p in N E O; do for b in 9600 19200 4800 2400 38400 57600 115200; do S="--port /dev/ttyS2 --baud $b --parity $p"; echo "== $b $p"; .venv/bin/gsnl-read $S --unit 1 --profile at-mpm-i10 && break 2; done; done; echo "S=$S"
 ```
 
-Kiểm tra model I20 (đọc được là I20, từ đó dùng `--profile at-mpm-i20`):
+| Kết quả | Làm tiếp |
+|---|---|
+| Có bảng số | Ghi lại baud, parity ở dòng `S=`, sang mục 4 |
+| Mọi tốc độ đều "Không trả lời" | Tắt nguồn, đổi hai dây A và B, chạy lại lệnh tìm tốc độ |
+| Đổi dây vẫn không được | Địa chỉ có thể không phải 1: dò địa chỉ như bên dưới |
+| "Có trả lời, nhưng đồng hồ từ chối đọc…" | Tốc độ ở dòng `==` ngay phía trên đã đúng, nhưng sai bảng thanh ghi. Bấm Ctrl+C, đặt lại `S` theo tốc độ đó và chép lại nguyên dòng lỗi |
+| "Có tín hiệu nhưng không đọc được" ở mọi tốc độ | Chỉ để một đồng hồ trên dây, kiểm tra chỗ đấu nối |
+| "Cổng đang được chương trình khác dùng" | Tắt Node-RED hoặc chương trình khác đang mở cổng |
+
+Dò địa chỉ mất khoảng 1,5 phút cho mỗi tốc độ:
 
 ```bash
-.venv/bin/gsnl-read --port /dev/ttyS2 --unit 1 --raw 4 0x4E 2
+for b in 9600 19200; do S="--port /dev/ttyS2 --baud $b --parity N"; echo "== $b"; .venv/bin/gsnl-read $S --scan --profile at-mpm-i10 && break; done; echo "S=$S"
 ```
 
-## 4. Thử Elite
+## 4. Đọc AT-MPM
+
+Kiểm tra model:
 
 ```bash
-.venv/bin/gsnl-read --port /dev/ttyS2 --unit 2 --profile elite-modbus
+.venv/bin/gsnl-read $S --unit 1 --raw 4 0x4E 2
 ```
 
-Nếu có trả lời nhưng lỗi, hoặc số vô lý, chạy bốn lệnh sau và chép lại kết quả:
+- Hiện hai nhóm số: đồng hồ là **I20**, từ đây dùng `--profile at-mpm-i20`.
+- "Đồng hồ từ chối": là **I10**.
+- "Không trả lời": chưa kết luận được, chạy lại hoặc xem nhãn.
+
+Đọc và ghi số vào bảng ở mục 7:
 
 ```bash
-for r in "3 0x63 3" "3 0x64 2" "4 0x64 2" "3 0x64 90"; do echo "== $r"; .venv/bin/gsnl-read --port /dev/ttyS2 --unit 2 --raw $r; done
+.venv/bin/gsnl-read $S --unit 1 --profile at-mpm-i10
 ```
 
-- `3 0x64 2` ra hai số, số sau quanh `4366` là đúng khi điện áp khoảng 230V.
-- `3 0x64 90` lỗi mà `3 0x64 2` được: đồng hồ không cho đọc liền qua vùng để trống, phải tách cụm.
-
-## 5. Đo độ ổn định
-
-Chạy 10 phút rồi bấm Ctrl+C, chép dòng tổng kết cuối cùng:
+Đo độ ổn định: để chạy 10 phút, bấm Ctrl+C, chép dòng tổng kết:
 
 ```bash
-.venv/bin/gsnl-read --port /dev/ttyS2 --unit 1 --profile at-mpm-i10 --watch 5
+.venv/bin/gsnl-read $S --unit 1 --profile at-mpm-i10 --watch 5
 ```
 
-## 6. Ghi kết quả
+## 5. Đọc Elite
+
+Tháo AT-MPM, nối Elite vào RS485-1, rồi đặt lại tốc độ theo menu MODBUS của Elite:
+
+```bash
+S="--port /dev/ttyS2 --baud 9600 --parity N"
+```
+
+```bash
+.venv/bin/gsnl-read $S --unit 2 --profile elite-modbus
+```
+
+| Kết quả | Làm tiếp |
+|---|---|
+| "Không trả lời" | So baud, parity, địa chỉ với menu MODBUS trên đồng hồ, rồi thử đổi A và B |
+| "Đồng hồ cài đặt chưa đúng" | Đặt **Unit = None** trong menu MODBUS, lưu, đọc lại |
+| "Đồng hồ từ chối đọc…" hoặc số vô lý | Chạy lệnh dưới đây và chép toàn bộ kết quả |
+
+```bash
+for r in "3 0x63 3" "3 0x64 2" "4 0x64 2" "3 0x64 90"; do echo "== $r"; .venv/bin/gsnl-read $S --unit 2 --raw $r; done
+```
+
+- `3 0x64 2` ra hai nhóm, nhóm sau gần `4366` là đúng khi điện áp khoảng 230V.
+- `3 0x64 90` bị từ chối mà `3 0x64 2` được: đồng hồ không cho đọc liền qua vùng để trống, phải tách cụm trong profile.
+
+Đo độ ổn định 10 phút, rồi Ctrl+C và chép dòng tổng kết:
+
+```bash
+.venv/bin/gsnl-read $S --unit 2 --profile elite-modbus --watch 5
+```
+
+## 6. Thử rút dây
+
+Trong lúc `--watch` đang chạy, tháo giắc RS485 vài giây rồi cắm lại. Màn hình phải báo "Không trả lời", sau đó tự đọc lại được.
+
+## 7. Ghi kết quả
 
 So với màn hình đồng hồ hoặc ampe kìm, đọc gần như cùng lúc.
 

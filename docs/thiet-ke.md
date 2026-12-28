@@ -104,7 +104,7 @@ Database: [sql/cp2b.sql](../sql/cp2b.sql). Số mới nhất nằm trong RAM (`/
 
 ### Đọc
 1. Mỗi cổng có một luồng riêng, đọc lần lượt từng thiết bị. Các cổng chạy song song.
-2. Chờ trả lời tối đa 300 ms, thử lại một lần.
+2. Chờ đồng hồ tối đa 300 ms cộng thời gian truyền, thử lại một lần. Sau khi im lặng, nghe thêm 200 ms để câu trả lời trễ không bị nhận nhầm.
 3. Hỏng 3 lần liên tiếp thì đánh dấu mất kết nối, mở cảnh báo, và chỉ thử lại mỗi 60 giây để không làm chậm thiết bị khác.
 4. Đọc lại được thì đóng cảnh báo.
 5. Số không hợp lệ (NaN, vô cực) thì bỏ. **Không bao giờ ghi số giả hoặc lặp số cũ.**
