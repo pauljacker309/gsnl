@@ -1,22 +1,14 @@
 # Cài và thử trên CP2B
 
-Cần: file `cai-gsnl.sh` (tạo bằng `sh deploy/cp2b/build.sh`, nằm trong `dist/`). Không cần Internet trên CP2B.
-
-## 1. Chép file sang CP2B
-
-Trên máy tính **cùng mạng với CP2B** (Windows, Mac đều được), mở cửa sổ lệnh ở thư mục chứa file:
-
-```bash
-scp cai-gsnl.sh admin@IP-CUA-CP2B:
-```
-
-## 2. Cài
+## 1. Cài
 
 Mở Terminal trong Cockpit (`https://IP-CUA-CP2B:9090`) hoặc SSH, rồi chạy:
 
 ```bash
-sudo sh cai-gsnl.sh
+curl -fLo cai-gsnl.sh https://github.com/pauljacker309/gsnl/releases/latest/download/cai-gsnl.sh && sudo sh cai-gsnl.sh
 ```
+
+CP2B không có Internet thì tải file đó trên máy tính cùng mạng, chép sang bằng `scp cai-gsnl.sh admin@IP-CUA-CP2B:` rồi chạy `sudo sh cai-gsnl.sh`.
 
 Chương trình chạy ngay với **2 đồng hồ giả**, để thử đường gửi khi chưa đấu dây. Xem kết quả:
 
@@ -26,7 +18,7 @@ sudo gsnl-status
 
 Hai đồng hồ `thu-1`, `thu-2` phải là `OK`. Dòng Server báo chưa cài kết nối là đúng.
 
-## 3. Nối về server
+## 2. Nối về server
 
 Chưa có server thật thì chạy server thử trên máy tính có Docker:
 
@@ -48,11 +40,11 @@ sudo systemctl restart gsnl
 
 Trong vòng một phút, số liệu hiện trên màn hình server thử.
 
-## 4. Thử mất mạng
+## 3. Thử mất mạng
 
 Tắt server thử vài phút rồi chạy lại. Trong lúc tắt, `sudo gsnl-status` hiện số dòng chờ gửi tăng dần. Khi chạy lại, số chờ về 0 và server nhận đủ các phút bị thiếu.
 
-## 5. Đổi sang đồng hồ thật
+## 4. Đổi sang đồng hồ thật
 
 > Đấu dây trong tủ điện do người có chuyên môn làm, cắt điện trước. Không tháo dây thứ cấp CT khi mạch đang có tải.
 
