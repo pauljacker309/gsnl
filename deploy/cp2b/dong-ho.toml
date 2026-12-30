@@ -1,33 +1,37 @@
-# Khai báo đồng hồ nối vào CP2B này.
+# Khai báo của CP2B này. Bình thường KHÔNG cần sửa gì: chương trình tự dò đồng hồ trên hai cổng RS485.
 # Sửa xong chạy:  sudo systemctl restart gsnl
 # Rồi xem:        sudo gsnl-status
 
+tu_do = true            # tự dò tốc độ, địa chỉ và loại đồng hồ
 chu_ky_giay = 60        # bao lâu đọc một lần
 
-# ---------- ĐỒNG HỒ GIẢ, để thử đường gửi về server khi chưa đấu dây ----------
-# Có đồng hồ thật thì xóa hoặc thêm dấu # trước cả khối này.
 [[cong]]
-ten = "thu-nghiem"
-duong_dan = "gia-lap"
+ten = "RS485-1"
+duong_dan = "/dev/ttyS2"
 
-[[cong.dong_ho]]
-ma = "thu-1"            # mã đồng hồ giả luôn bắt đầu bằng thu-
-dia_chi = 1
-loai = "at-mpm-i10"
+[[cong]]
+ten = "RS485-2"
+duong_dan = "/dev/ttyS1"
 
-[[cong.dong_ho]]
-ma = "thu-2"
-dia_chi = 2
-loai = "elite-modbus"
-
-# ---------- ĐỒNG HỒ THẬT: bỏ dấu # ở đầu dòng để dùng ----------
-# [[cong]]
-# ten = "RS485-1"
-# duong_dan = "/dev/ttyS2"      # RS485-1 là ttyS2, RS485-2 là ttyS1
-# baud = 9600
+# ---------- KHÔNG BẮT BUỘC: tự khai báo ----------
+# Dùng khi muốn đặt mã riêng, hoặc khi tự dò không nhận ra. Viết ngay dưới cổng của đồng hồ đó.
+#
+# baud = 9600                   # có khai báo đồng hồ thì phải đúng tốc độ, mặc định 9600
 # parity = "N"
 #
 # [[cong.dong_ho]]
 # ma = "may-nen-khi"            # chữ thường không dấu, mỗi đồng hồ một mã
 # dia_chi = 1                   # địa chỉ Modbus cài trên đồng hồ
 # loai = "at-mpm-i10"           # at-mpm-i10, at-mpm-i20 hoặc elite-modbus
+
+# ---------- KHÔNG BẮT BUỘC: đồng hồ giả, để thử đường gửi khi chưa đấu dây ----------
+# Bỏ dấu # ở bốn khối dòng dưới đây. Mã đồng hồ giả luôn bắt đầu bằng thu-
+#
+# [[cong]]
+# ten = "thu-nghiem"
+# duong_dan = "gia-lap"
+#
+# [[cong.dong_ho]]
+# ma = "thu-1"
+# dia_chi = 1
+# loai = "at-mpm-i10"

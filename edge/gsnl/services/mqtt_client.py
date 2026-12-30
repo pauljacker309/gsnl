@@ -52,7 +52,7 @@ class MqttClient:
 
     def stop(self) -> None:
         if self.connected.is_set() and not self._trial:
-            self._announce(False).wait_for_publish(2)
+            self.announce("trang-thai", {"online": False}).wait_for_publish(2)
         self._client.disconnect()
         self._client.loop_stop()
 
@@ -71,8 +71,9 @@ class MqttClient:
             return "server không xác nhận"
         return None if result[0] == 0 else _reason(result[0])
 
-    def _announce(self, online: bool) -> mqtt.MQTTMessageInfo:
-        return self._client.publish(f"{self._topic}/trang-thai", json.dumps({"online": online}), 1, True)
+    def announce(self, name: str, content: dict) -> mqtt.MQTTMessageInfo:
+        """State rather than readings: the broker keeps the latest one for whoever connects later."""
+        return self._client.publish(f"{self._topic}/{name}", json.dumps(content), qos=1, retain=True)
 
     def _connected(self, _client, _userdata, _flags, reason, _properties) -> None:
         if reason.is_failure:
@@ -80,7 +81,7 @@ class MqttClient:
             self._on_state(False, "sai mã CP2B hoặc mật khẩu" if refused else _reason(reason.value))
             return
         if not self._trial:
-            self._announce(True)
+            self.announce("trang-thai", {"online": True})
         self.connected.set()
         self._on_state(True, "")
 

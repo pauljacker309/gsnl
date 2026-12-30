@@ -5,7 +5,7 @@ import signal
 import sys
 import threading
 
-from gsnl.config import METERS_FILE, OUTBOX_FILE, SERVER_FILE, ConfigError, load_config, load_server
+from gsnl.config import METERS_FILE, OUTBOX_FILE, SERVER_FILE, ConfigError, load_config, load_profiles, load_server
 from gsnl.controllers.read_controller import ReadController
 from gsnl.controllers.send_controller import SendController
 from gsnl.models.outbox import Outbox
@@ -18,18 +18,22 @@ def main() -> int:
     try:
         config = load_config(METERS_FILE)
         server = load_server(SERVER_FILE)
+        profiles = load_profiles()
     except ConfigError as error:
         log.error("Khai báo sai: %s", error)
         return 1
     Outbox.create(OUTBOX_FILE)
+    outbox = Outbox(OUTBOX_FILE)
+    outbox.forget_ports(keep={port.name for port in config.ports})
+    outbox.close()
     stop = threading.Event()
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: stop.set())
 
-    controllers = [ReadController(port, config.interval, OUTBOX_FILE) for port in config.ports]
+    controllers = [ReadController(port, config.interval, OUTBOX_FILE, profiles) for port in config.ports]
     controllers.append(SendController(server, OUTBOX_FILE))
     threads = [threading.Thread(target=_guard, args=(c, stop), daemon=True) for c in controllers]
-    log.info("Bắt đầu: %d cổng, %d đồng hồ", len(config.ports), sum(len(p.devices) for p in config.ports))
+    log.info("Bắt đầu: %d cổng, tự dò %s", len(config.ports), "bật" if any(p.auto for p in config.ports) else "tắt")
     for thread in threads:
         thread.start()
     stop.wait()

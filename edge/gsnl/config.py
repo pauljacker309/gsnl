@@ -34,13 +34,21 @@ class Device:
 
 
 @dataclass(frozen=True)
+class Line:
+    baudrate: int = 9600
+    parity: str = "N"
+    stopbits: int = 1
+
+
+@dataclass(frozen=True)
 class Port:
+    """`line` is None when the speed is not declared and has to be found."""
+
     name: str
     path: str
-    baudrate: int
-    parity: str
-    stopbits: int
+    line: Line | None
     devices: tuple[Device, ...]
+    auto: bool = False
 
     @property
     def is_fake(self) -> bool:
@@ -70,21 +78,24 @@ class Server:
 
 def load_config(path: Path) -> Config:
     raw = _read_toml(path)
-    _only_known_keys(raw, {"chu_ky_giay", "cong"}, path.name)
+    _only_known_keys(raw, {"tu_do", "chu_ky_giay", "cong"}, path.name)
+    auto = raw.get("tu_do", False)
+    if not isinstance(auto, bool):
+        raise ConfigError("tu_do phải là true hoặc false")
     interval = raw.get("chu_ky_giay", 60)
     if not _is_int(interval, 5, 3600):
         raise ConfigError("chu_ky_giay phải là số từ 5 đến 3600")
     ports = raw.get("cong")
     if not isinstance(ports, list) or not ports:
         raise ConfigError("chưa khai báo cổng nào ([[cong]])")
-    config = Config(interval, tuple(_port(port) for port in ports))
+    config = Config(interval, tuple(_port(port, auto) for port in ports))
     _no_duplicates([port.name for port in config.ports], "tên cổng")
     _no_duplicates([port.path for port in config.ports], "đường dẫn cổng")
     _no_duplicates([device.code for port in config.ports for device in port.devices], "mã đồng hồ")
     return config
 
 
-def _port(raw: object) -> Port:
+def _port(raw: object, auto: bool) -> Port:
     if not isinstance(raw, dict):
         raise ConfigError("mỗi cổng phải viết dạng [[cong]]")
     name = raw.get("ten")
@@ -99,10 +110,13 @@ def _port(raw: object) -> Port:
         raise ConfigError(f"cổng {name}: baud phải là một trong {', '.join(map(str, BAUD_RATES))}")
     if parity not in ("N", "E", "O") or stopbits not in (1, 2):
         raise ConfigError(f'cổng {name}: parity là "N", "E" hoặc "O"; stopbits là 1 hoặc 2')
-    devices = raw.get("dong_ho")
-    if not isinstance(devices, list) or not devices:
-        raise ConfigError(f"cổng {name}: chưa có đồng hồ nào ([[cong.dong_ho]])")
-    port = Port(name, path, baudrate, parity, stopbits, tuple(_device(name, device) for device in devices))
+    auto = auto and path != FAKE_PORT
+    devices = raw.get("dong_ho", [])
+    if not isinstance(devices, list) or not (devices or auto):
+        raise ConfigError(f"cổng {name}: chưa có đồng hồ nào ([[cong.dong_ho]]), hoặc đặt tu_do = true")
+    find_speed = auto and not devices and not {"baud", "parity", "stopbits"} & set(raw)
+    line = None if find_speed else Line(baudrate, parity, stopbits)
+    port = Port(name, path, line, tuple(_device(name, device) for device in devices), auto)
     _no_duplicates([device.unit_id for device in port.devices], f"dia_chi trên cổng {name}")
     for device in port.devices:
         if port.is_fake != device.code.startswith(FAKE_CODE_PREFIX):
@@ -128,6 +142,10 @@ def _device(port_name: str, raw: object) -> Device:
         return Device(code, unit_id, load_profile(PROFILES_DIR / f"{kind}.json"))
     except ProfileError as error:
         raise ConfigError(f"{code}: bảng thanh ghi {kind} bị lỗi: {error}") from error
+
+
+def load_profiles() -> list[Profile]:
+    return [load_profile(path) for path in sorted(PROFILES_DIR.glob("*.json"))]
 
 
 def load_server(path: Path) -> Server | None:

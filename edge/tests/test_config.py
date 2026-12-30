@@ -35,7 +35,7 @@ def load(tmp_path, text):
 
 def test_same_address_on_two_ports_is_allowed(tmp_path):
     config = load(tmp_path, GOOD)
-    assert [(p.name, p.baudrate, [d.code for d in p.devices]) for p in config.ports] == [
+    assert [(p.name, p.line.baudrate, [d.code for d in p.devices]) for p in config.ports] == [
         ("RS485-1", 9600, ["may-nen-khi", "lo-say"]),
         ("RS485-2", 9600, ["tu-tong"]),
     ]
@@ -81,3 +81,18 @@ def test_server_is_saved_privately_and_read_back(tmp_path):
 def test_bad_server_is_refused(values):
     with pytest.raises(ConfigError):
         make_server(*values)
+
+
+AUTO = 'tu_do = true\n[[cong]]\nten = "RS485-1"\nduong_dan = "/dev/ttyS2"\n'
+
+
+def test_auto_ports_need_no_meters_and_find_the_speed(tmp_path):
+    [port] = load(tmp_path, AUTO).ports
+    assert port.auto and port.line is None and port.devices == ()
+    [fixed] = load(tmp_path, AUTO + "baud = 19200\n").ports
+    assert fixed.auto and fixed.line.baudrate == 19200
+
+
+def test_without_auto_a_port_needs_meters(tmp_path):
+    with pytest.raises(ConfigError, match="tu_do = true"):
+        load(tmp_path, AUTO.replace("true", "false"))

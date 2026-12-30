@@ -18,6 +18,7 @@ ROWS_PER_MESSAGE = 50
 IDLE_SECONDS = 1
 RETRY_SECONDS = 10
 TRIM_EVERY_SECONDS = 3600
+REPEAT_DEVICES_SECONDS = 600
 
 
 class SendController:
@@ -26,6 +27,8 @@ class SendController:
         self._outbox_path = outbox_path
         self._make_client = make_client
         self._last_problem = ""
+        self._announced: list | None = None
+        self._announce_again_at = 0.0
 
     def run(self, stop: threading.Event) -> None:
         outbox = Outbox(self._outbox_path)
@@ -44,6 +47,7 @@ class SendController:
                 if client is None or not client.connected.is_set():
                     stop.wait(IDLE_SECONDS)
                     continue
+                self.announce_devices(outbox, client)
                 sent, problem = self.send_one(outbox, client)
                 if problem:
                     stop.wait(RETRY_SECONDS)
@@ -53,6 +57,15 @@ class SendController:
             if client:
                 client.stop()
             outbox.close()
+
+    def announce_devices(self, outbox: Outbox, client: MqttClient) -> None:
+        """Tell the server which meters are here, when that changes and once in a while."""
+        ports = [value for key, value in sorted(outbox.state().items()) if key.startswith("port:")]
+        devices = [{k: v for k, v in item.items() if k != "auto"} for port in ports for item in port["devices"]]
+        if devices != self._announced or time.monotonic() >= self._announce_again_at:
+            client.announce("thiet-bi", {"devices": devices})
+            self._announced = devices
+            self._announce_again_at = time.monotonic() + REPEAT_DEVICES_SECONDS
 
     def send_one(self, outbox: Outbox, client: MqttClient) -> tuple[int, str | None]:
         """Send one message. Return (rows sent, problem)."""

@@ -12,8 +12,16 @@ Chạy trên CP2B (Ubuntu 24.04), cài lại để nâng cấp cũng dùng lện
 curl -fLo cai-gsnl.sh https://github.com/pauljacker309/gsnl/releases/latest/download/cai-gsnl.sh && sudo sh cai-gsnl.sh
 ```
 
+Đấu đồng hồ vào RS485 là chương trình **tự dò** tốc độ, địa chỉ và loại, rồi đọc mỗi phút. Xem kết quả:
+
 ```bash
 sudo gsnl-status
+```
+
+Nhập kết nối máy chủ:
+
+```bash
+sudo gsnl-setup
 ```
 
 Hỗ trợ: Antin AT-MPM (I10, I20), Secure Elite 103/303/307. Chương trình chỉ đọc, không ghi xuống đồng hồ.

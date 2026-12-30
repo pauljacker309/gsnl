@@ -76,6 +76,16 @@ class Outbox:
         with self._transaction():
             self._save_state({key: value})
 
+    def forget_ports(self, keep: set[str]) -> None:
+        """Drop what is known about other ports and their meters. Waiting readings stay."""
+        state = self.state()
+        kept = {f"port:{name}" for name in keep}
+        meters = [item["device"] for key in kept & set(state) for item in state[key]["devices"]]
+        kept |= {f"{kind}:{meter}" for kind in ("device", "error") for meter in meters}
+        for key in state:
+            if key.startswith(("port:", "device:", "error:")) and key not in kept:
+                self._db.execute("DELETE FROM state WHERE key = ?", (key,))
+
     def state(self) -> dict[str, object]:
         return {key: json.loads(value) for key, value in self._db.execute("SELECT key, value FROM state")}
 

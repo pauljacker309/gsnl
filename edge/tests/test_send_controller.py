@@ -24,6 +24,9 @@ class FakeClient:
 
     def start(self): ...
 
+    def announce(self, name, content):
+        self.announced = (name, content)
+
     def stop(self):
         self.stopped = True
 

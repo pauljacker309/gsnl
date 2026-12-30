@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from gsnl.config import Device, Port
+from gsnl.config import Device, Line, Port
 from gsnl.controllers import read_controller
 from gsnl.controllers.read_controller import EARLIEST_SANE_CLOCK, ReadController
 from gsnl.models.outbox import Outbox
@@ -23,8 +23,8 @@ def outbox(tmp_path):
 
 
 def controller(tmp_path, meters, devices, path):
-    port = Port("RS485-1", path, 9600, "N", 1, tuple(devices))
-    return ReadController(port, 60, tmp_path / "q.db", open_bus=lambda p: SerialBus(p.path, timeout=0.05, settle=0.01))
+    port = Port("RS485-1", path, Line(), tuple(devices))
+    return ReadController(port, 60, tmp_path / "q.db", open_bus=lambda p, *_: SerialBus(p.path, timeout=0.05, settle=0.01))
 
 
 def saved(outbox):
@@ -67,7 +67,7 @@ def test_missing_port_is_retried(tmp_path, outbox):
     with SerialLine([meter]) as line:
         answers = iter([PortError("không có cổng này"), SerialBus(line.path)])
 
-        def open_bus(_port):
+        def open_bus(*_):
             answer = next(answers)
             if isinstance(answer, Exception):
                 raise answer
@@ -97,7 +97,7 @@ def test_only_reading_functions_reach_the_meter(tmp_path, outbox):
 def test_times_are_whole_intervals_even_when_the_clock_jumps(tmp_path, outbox, monkeypatch):
     times, clock = [], [NOW + 0.0]
     stop = threading.Event()
-    reader = ReadController(Port("x", "/dev/none", 9600, "N", 1, ()), 60, tmp_path / "q.db", clock=lambda: clock[0])
+    reader = ReadController(Port("x", "/dev/none", Line(), ()), 60, tmp_path / "q.db", clock=lambda: clock[0])
     jumps = {NOW + 30: NOW + 86_400 + 5, NOW + 86_400 + 65: NOW + 3600}
 
     def wait(seconds):
@@ -118,7 +118,7 @@ def test_times_are_whole_intervals_even_when_the_clock_jumps(tmp_path, outbox, m
 
 
 def test_fake_port_gives_moving_plausible_numbers(tmp_path, outbox):
-    port = Port("thu", "gia-lap", 9600, "N", 1, (Device("thu-1", 1, AT), Device("thu-2", 2, ELITE)))
+    port = Port("thu", "gia-lap", Line(), (Device("thu-1", 1, AT), Device("thu-2", 2, ELITE)))
     reader = ReadController(port, 60, tmp_path / "q.db")
     reader.cycle(outbox, NOW)
     reader._close()

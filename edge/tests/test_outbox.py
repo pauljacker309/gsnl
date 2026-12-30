@@ -40,3 +40,15 @@ def test_trim_drops_only_what_is_too_old_or_does_not_fit(path):
     assert outbox.trim(KEEP_SECONDS + 100, MIN_FREE_BYTES) == 1
     assert outbox.count() == 1
     assert outbox.trim(KEEP_SECONDS + 100, MIN_FREE_BYTES - 1) == 1
+
+
+def test_forgetting_a_removed_port_keeps_the_others_and_all_waiting_readings(path):
+    outbox = Outbox(path)
+    outbox.add(readings(1), {
+        "port:A": {"devices": [{"device": "a-001"}]}, "device:a-001": 1, "error:a-001": None,
+        "port:B": {"devices": [{"device": "b-001"}]}, "device:b-001": 2, "sent_at": 3,
+    })
+    outbox.forget_ports(keep={"A"})
+    assert set(outbox.state()) == {"port:A", "device:a-001", "error:a-001", "sent_at"}
+    outbox.forget_ports(keep=set())
+    assert set(outbox.state()) == {"sent_at"} and outbox.count() == 1

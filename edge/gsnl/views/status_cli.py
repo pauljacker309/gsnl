@@ -29,13 +29,24 @@ def main() -> int:
 
     all_ok = True
     for port in config.ports:
-        print(f"\n{port.name} ({port.path})")
-        for device in port.devices:
-            last, error = state.get(f"device:{device.code}"), state.get(f"error:{device.code}")
+        found = state.get(f"port:{port.name}") or {"devices": [], "scanning": port.auto, "strange": [], "line": None}
+        speed = "tốc độ {} {} {}".format(*found["line"]) if found["line"] else "chưa rõ tốc độ"
+        print(f"\n{port.name} ({port.path}, {speed})")
+        for item in found["devices"]:
+            last, error = state.get(f"device:{item['device']}"), state.get(f"error:{item['device']}")
             fresh = last and time.time() - last["ok_at"] < 3 * config.interval
             ok = bool(fresh and not error)
             all_ok &= ok
-            print(f"  {'OK ' if ok else 'LỖI'} {device.code:<20} {_describe(last, error, ok)}")
+            print(f"  {'OK ' if ok else 'LỖI'} {item['device']:<16} {item['name']:<24} {_describe(last, error, ok)}")
+        for strange in found["strange"]:
+            print(f"  ?   địa chỉ {strange['unit_id']}: {strange['reason']}")
+        if found.get("error"):
+            print(f"  LỖI {found['error']}")
+        elif found["scanning"]:
+            print("  Đang dò đồng hồ...")
+        elif not found["devices"] and not found["strange"]:
+            print("  Chưa thấy đồng hồ nào. Kiểm tra dây A/B và nguồn đồng hồ. Tự dò lại mỗi 30 giây.")
+        all_ok &= bool(found["devices"]) or port.is_fake
 
     server = state.get("server") or {"connected": False, "reason": "chương trình chưa chạy"}
     print(f"\nServer:       {'đã kết nối' if server['connected'] else server['reason']}")

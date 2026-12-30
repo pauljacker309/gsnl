@@ -25,7 +25,12 @@ chmod -R u=rwX,go=rX /opt/gsnl.moi
 rm -rf /opt/gsnl && mv /opt/gsnl.moi /opt/gsnl
 
 install -d -m 755 -o root -g gsnl /etc/gsnl
-[ -f /etc/gsnl/dong-ho.toml ] || install -m 644 "$work/dong-ho.toml" /etc/gsnl/dong-ho.toml
+config=/etc/gsnl/dong-ho.toml
+# File mẫu của bản 0.1.0 chỉ có đồng hồ giả. Chưa ai sửa thì thay bằng mẫu tự dò.
+old_sample=d3d4f4cdf27a682b70e08cf8b65b6b9874665afd9964d3add672f5b9272f9125
+if [ ! -f "$config" ] || [ "$(sha256sum "$config" | cut -d' ' -f1)" = "$old_sample" ]; then
+  install -m 644 "$work/dong-ho.toml" "$config"
+fi
 install -d -m 750 -o gsnl -g gsnl /var/lib/gsnl
 
 command_file() {
@@ -43,6 +48,15 @@ command_file gsnl-read gsnl.views.read_cli "" ""
 command_file gsnl-setup gsnl.views.setup_cli "$need_sudo" ""
 # Chạy bằng người dùng gsnl, để không tạo file dữ liệu mà chương trình chính không ghi được.
 command_file gsnl-status gsnl.views.status_cli "$need_sudo" "runuser -u gsnl -- "
+command_file gsnl-forget gsnl.views.rescan_cli "$need_sudo" "runuser -u gsnl -- "
+cat > /usr/local/bin/gsnl-rescan <<'EOF'
+#!/bin/sh
+[ "$(id -u)" = 0 ] || { echo "Hãy chạy: sudo gsnl-rescan" >&2; exit 1; }
+systemctl stop gsnl
+gsnl-forget
+systemctl start gsnl
+EOF
+chmod 755 /usr/local/bin/gsnl-rescan
 
 install -m 644 "$work/gsnl.service" /etc/systemd/system/gsnl.service
 systemctl daemon-reload
@@ -51,12 +65,12 @@ systemctl restart gsnl
 
 cat <<'EOF'
 
-Đã cài xong, chương trình đang chạy với 2 đồng hồ giả.
+Đã cài xong. Chương trình đang chạy và tự dò đồng hồ trên hai cổng RS485.
 
-  sudo gsnl-status                     xem đã đọc và gửi được gì
-  sudo gsnl-setup                      nhập kết nối server
-  sudo nano /etc/gsnl/dong-ho.toml     khai báo đồng hồ thật
-  sudo journalctl -u gsnl -f           xem nhật ký
+  sudo gsnl-status       xem đã tìm thấy và đọc được gì
+  sudo gsnl-setup        nhập kết nối máy chủ
+  sudo gsnl-rescan       quên hết và dò lại từ đầu
+  sudo journalctl -u gsnl -f     xem nhật ký
 EOF
 exit 0
 __DU_LIEU__
