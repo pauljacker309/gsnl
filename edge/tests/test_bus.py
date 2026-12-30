@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from gsnl.bus import GarbledError, NoAnswerError, PortError, RefusedError, SerialBus
-from gsnl.profile import load_profile
-from gsnl.reader import read_device
+from gsnl.services.bus import GarbledError, NoAnswerError, PortError, RefusedError, SerialBus
+from gsnl.models.profile import load_profile
+from gsnl.services.reader import read_device
 from simulator.meter import Meter, SerialLine
 
 PROFILES = Path(__file__).parents[2] / "profiles"

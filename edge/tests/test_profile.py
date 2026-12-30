@@ -1,7 +1,7 @@
 import copy, json, struct
 from pathlib import Path
 import pytest
-from gsnl.profile import ProfileError, decode_block, decode_words, load_profile
+from gsnl.models.profile import ProfileError, decode_block, decode_words, load_profile
 
 PROFILES = Path(__file__).parents[2] / "profiles"
 

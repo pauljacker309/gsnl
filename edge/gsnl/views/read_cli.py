@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from time import monotonic, sleep, strftime
 
-from gsnl.bus import (
+from gsnl.services.bus import (
     BusError,
     GarbledError,
     NoAnswerError,
@@ -14,10 +14,10 @@ from gsnl.bus import (
     RefusedError,
     SerialBus,
 )
-from gsnl.profile import MAX_REGISTERS_PER_READ, Profile, ProfileError, load_profile
-from gsnl.reader import PrecheckError, identify, read_device, run_precheck
+from gsnl.models.profile import MAX_REGISTERS_PER_READ, Profile, ProfileError, load_profile
+from gsnl.services.reader import PrecheckError, identify, read_device, run_precheck
 
-PROFILES_DIR = Path(__file__).parents[2] / "profiles"
+PROFILES_DIR = Path(__file__).parents[3] / "profiles"
 SCAN_UNITS = range(1, 248)
 BAUD_RATES = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200]
 

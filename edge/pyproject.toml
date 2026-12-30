@@ -7,16 +7,19 @@ name = "gsnl-edge"
 version = "0.1.0"
 description = "Đọc đồng hồ điện qua RS485 trên CP2B"
 requires-python = ">=3.12"
-dependencies = ["minimalmodbus==2.1.1"]
+dependencies = ["minimalmodbus==2.1.1", "paho-mqtt==2.1.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-xdist>=3"]
 
 [project.scripts]
-gsnl-read = "gsnl.cli:main"
+gsnl-read = "gsnl.views.read_cli:main"
+gsnl-status = "gsnl.views.status_cli:main"
+gsnl-setup = "gsnl.views.setup_cli:main"
+gsnl-gateway = "gsnl.main:main"
 
 [tool.setuptools]
-packages = ["gsnl"]
+packages = ["gsnl", "gsnl.models", "gsnl.services", "gsnl.controllers", "gsnl.views", "simulator"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

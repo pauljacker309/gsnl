@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from gsnl import cli
-from gsnl.profile import load_profile
+from gsnl.views import read_cli as cli
+from gsnl.models.profile import load_profile
 from simulator.meter import Meter, SerialLine
 
 PROFILES = Path(__file__).parents[2] / "profiles"

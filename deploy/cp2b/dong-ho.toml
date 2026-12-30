@@ -1,0 +1,33 @@
+# Khai báo đồng hồ nối vào CP2B này.
+# Sửa xong chạy:  sudo systemctl restart gsnl
+# Rồi xem:        sudo gsnl-status
+
+chu_ky_giay = 60        # bao lâu đọc một lần
+
+# ---------- ĐỒNG HỒ GIẢ, để thử đường gửi về server khi chưa đấu dây ----------
+# Có đồng hồ thật thì xóa hoặc thêm dấu # trước cả khối này.
+[[cong]]
+ten = "thu-nghiem"
+duong_dan = "gia-lap"
+
+[[cong.dong_ho]]
+ma = "thu-1"            # mã đồng hồ giả luôn bắt đầu bằng thu-
+dia_chi = 1
+loai = "at-mpm-i10"
+
+[[cong.dong_ho]]
+ma = "thu-2"
+dia_chi = 2
+loai = "elite-modbus"
+
+# ---------- ĐỒNG HỒ THẬT: bỏ dấu # ở đầu dòng để dùng ----------
+# [[cong]]
+# ten = "RS485-1"
+# duong_dan = "/dev/ttyS2"      # RS485-1 là ttyS2, RS485-2 là ttyS1
+# baud = 9600
+# parity = "N"
+#
+# [[cong.dong_ho]]
+# ma = "may-nen-khi"            # chữ thường không dấu, mỗi đồng hồ một mã
+# dia_chi = 1                   # địa chỉ Modbus cài trên đồng hồ
+# loai = "at-mpm-i10"           # at-mpm-i10, at-mpm-i20 hoặc elite-modbus

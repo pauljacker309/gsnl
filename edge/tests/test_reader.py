@@ -1,8 +1,8 @@
 from pathlib import Path
 import pytest
-from gsnl.bus import BusError, SerialBus
-from gsnl.profile import load_profile
-from gsnl.reader import PrecheckError, identify, read_device, run_precheck
+from gsnl.services.bus import BusError, SerialBus
+from gsnl.models.profile import load_profile
+from gsnl.services.reader import PrecheckError, identify, read_device, run_precheck
 from simulator.meter import Meter, SerialLine
 
 PROFILES = Path(__file__).parents[2] / "profiles"

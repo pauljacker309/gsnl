@@ -9,7 +9,7 @@ import threading
 import time
 import tty
 
-from gsnl.profile import Metric, Profile
+from gsnl.models.profile import Metric, Profile
 
 STRUCT_FORMATS = {"f32": ">f", "f64": ">d", "u32": ">I"}
 ILLEGAL_DATA_ADDRESS = 2
@@ -50,6 +50,9 @@ class Meter:
             int(identity["addr"], 16),
             to_words(serial.to_bytes(identity["count"] * 2, "big")),
         )
+        self.set_values(profile, values)
+
+    def set_values(self, profile: Profile, values: dict[str, float]) -> None:
         for metric in profile.metrics:
             if metric.key in values:
                 self._store_metric(profile, metric, values[metric.key])

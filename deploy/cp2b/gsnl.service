@@ -1,0 +1,23 @@
+[Unit]
+Description=Doc dong ho dien va gui ve server
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+User=gsnl
+Group=gsnl
+SupplementaryGroups=dialout
+ExecStart=/usr/local/bin/gsnl-gateway
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+StateDirectory=gsnl
+StateDirectoryMode=0750
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target

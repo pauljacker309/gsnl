@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from gsnl.profile import Profile, decode_block, decode_words
+from gsnl.models.profile import Profile, decode_block, decode_words
 
 
 class Bus(Protocol):
